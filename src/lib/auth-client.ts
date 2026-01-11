@@ -7,7 +7,7 @@ export const authClient = createAuthClient({
     plugins: [
         organizationClient(),
         stripeClient({
-            subscription: true // Enable subscription management
+        subscription: true
         })
     ],
 });
@@ -20,4 +20,5 @@ export const {
     useSession,
     organization,
     subscription,
+    useActiveOrganization
 } = authClient;

@@ -8,19 +8,44 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 
 export async function getPendingInvitations(email: string) {
-    try {
-        const invitations = await Invitation.find({
-            email,
-            status: "pending",
-            expiresAt: { $gt: new Date() },
-        })
-            .populate("organizationId", "name logo")
-            .populate("inviterId", "name email")
-            .lean();
-        return { data: invitations };
-    } catch (err) {
-        return { error: err instanceof Error ? err.message : err };
-    }
+	try {
+		const invitations = await auth.api.listUserInvitations({
+			query: {
+				email: email,
+			}
+		});
+
+		// Populate organization data for each invitation
+		// const invitationsWithOrganizations = await Promise.all(
+		// 	invitations.map(async (invitation) => {
+		// 		try {
+		// 			const orgData = await auth.api.getFullOrganization({
+		// 				query: {
+		// 					organizationId: invitation.organizationId,
+		// 				},
+		// 				headers: await headers(),
+		// 			});
+
+		// 			return {
+		// 				...invitation,
+		// 				organization: orgData
+		// 			};
+		// 		} catch (error) {
+		// 			// Handle case where org data can't be fetched
+		// 			return {
+		// 				...invitation,
+		// 				organization: null
+		// 			};
+		// 		}
+		// 	})
+		// );
+
+        // todo: in you need organization use this query
+
+		return { data: invitations };
+	} catch (err) {
+		return { error: err instanceof Error ? err.message : err };
+	}
 }
 
 export async function getOrganizationInvitations(organizationId: string) {
@@ -36,38 +61,6 @@ export async function getOrganizationInvitations(organizationId: string) {
         return { error: err instanceof Error ? err.message : err };
     }
 }
-
-// export async function sendMultipleInvitations(
-//     invitations: Array<{
-//         email: string;
-//         role: string;
-//         organizationId?: string;
-//         teamId?: string;
-//     }>
-// ) {
-//     const results = [];
-
-//     for (const invite of invitations) {
-//         try {
-//             const data = await auth.api.createInvitation({
-//                 body: {
-//                     email: invite.email,
-//                     role: invite.role,
-//                     organizationId: invite.organizationId,
-//                     teamId: invite.teamId,
-//                     resend: true,
-//                 },
-//             });
-
-//             results.push({ success: true, email: invite.email, data });
-//         } catch (error) {
-//             results.push({ success: false, email: invite.email, error });
-//         }
-//     }
-
-//     return results;
-// }
-
 
 
 export async function sendMultipleInvitations(prevState: any, formData: FormData) {
@@ -96,7 +89,6 @@ export async function sendMultipleInvitations(prevState: any, formData: FormData
         }
         const role = formData.get("role") as string || "member";
         const userId = formData.get("userId") as string;
-        const stepId = formData.get("stepId") as string;
 
         // Parse emails
         const emails = emailsString ? JSON.parse(emailsString) : [];
@@ -164,41 +156,10 @@ export async function sendMultipleInvitations(prevState: any, formData: FormData
             }
         }
 
-        // Save onboarding response if stepId exists
-        if (stepId && userId) {
-            try {
-                const { ConnectDatabase } = await import("@/lib/db");
-                const { OnboardingResponse } = await import("@/models/OnboardingResponse");
-
-                await ConnectDatabase();
-
-                await OnboardingResponse.findOneAndUpdate(
-                    { userId, stepId },
-                    {
-                        userId,
-                        stepId,
-                        type: "action",
-                        action: "invite_team",
-                        metadata: {
-                            organizationId,
-                            invitationsSent: successes.length,
-                            totalEmails: emails.length,
-                            invitedEmails: successes,
-                            failedEmails: errors
-                        },
-                        timestamp: new Date(),
-                    },
-                    { upsert: true, new: true }
-                );
-            } catch (err) {
-                console.error("Failed to save onboarding response:", err);
-            }
-        }
 
         // Revalidate paths
         revalidatePath('/dashboard');
-        revalidatePath('/organizations');
-        revalidatePath('/onboarding');
+        revalidatePath('/organization');
 
         // Return result
         if (errors.length === 0) {

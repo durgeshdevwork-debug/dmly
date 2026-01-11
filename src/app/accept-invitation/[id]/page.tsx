@@ -11,7 +11,9 @@ const AcceptInvitationPage = async ({ params }: Props) => {
     const awaitedParams = await params;
     const invitationId = awaitedParams.id;
     // Get session on server
-    const session = await getUserSession();
+    const session = await auth.api.getSession({
+        headers: await headers(),
+    });
     if (!session) {
         redirect(`/sign-up?invitationId=${invitationId}`);
     }

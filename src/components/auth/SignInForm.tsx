@@ -1,62 +1,101 @@
-// components/auth/SignInForm.tsx
 "use client";
 
-import React, { useActionState } from "react";
+import React, { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+
+import { signInSchema, SignInInput } from "@/validations/auth";
 import { handleSignIn } from "@/actions/auth";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { AlertCircle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { useRouter } from "next/navigation";
+import { AlertCircle } from "lucide-react";
 import { PasswordInput } from "../ui/password-input";
 
 export default function SignInForm() {
-    const router = useRouter();
-    const [state, formAction, isPending] = useActionState(handleSignIn, null);
+  const router = useRouter();
+  const [serverError, setServerError] = useState<string | null>(null);
 
-    React.useEffect(() => {
-        if (state?.success) {
-            router.push("/dashboard");
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<SignInInput>({
+    resolver: zodResolver(signInSchema),
+  });
+
+  const onSubmit = async (data: SignInInput) => {
+    setServerError(null);
+
+    const formData = new FormData();
+    formData.append("email", data.email);
+    formData.append("password", data.password);
+
+    const result = await handleSignIn(null, formData);
+    console.log("Sign-in result:", result);
+    if (result?.success) {
+      toast.success("Signed in successfully");
+      // Fetch session to determine active organization
+      try {
+        const res = await fetch("/api/session");
+        if (!res.ok) throw new Error("Failed to get session");
+
+        const session = await res.json();
+        if(session){
+          router.push('/organization');
         }
-    }, [state?.success, router]);
+      } catch (err) {
+        toast.error("Signed in, but failed to determine organization.");
+        router.push("/sign-in");
+      }
+    }
 
-    return (
-        <form action={formAction} className="space-y-4">
-            {state?.error && (
-                <Alert variant="destructive">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>{state.error}</AlertDescription>
-                </Alert>
-            )}
+    if (result?.error) {
+      setServerError(result.error);
+    }
+  };
 
-            <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    placeholder="name@example.com"
-                    required
-                    disabled={isPending}
-                />
-            </div>
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      {serverError && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{serverError}</AlertDescription>
+        </Alert>
+      )}
 
-            <div className="space-y-2">
-                <PasswordInput
-  id="password"
-  name="password"
-  label="Password"
-  placeholder="Enter your password"
-  required
-  showForgotLink
-/>
+      <div className="space-y-2">
+        <Label htmlFor="email">Email</Label>
+        <Input
+          id="email"
+          type="email"
+          placeholder="name@example.com"
+          {...register("email")}
+          disabled={isSubmitting}
+        />
+        {errors.email && (
+          <p className="text-xs text-red-500">{errors.email.message}</p>
+        )}
+      </div>
 
-            </div>
+      <div className="space-y-2">
+        <PasswordInput
+          label="Password"
+          placeholder="Enter your password"
+          {...register("password")}
+        />
+        {errors.password && (
+          <p className="text-xs text-red-500">{errors.password.message}</p>
+        )}
+      </div>
 
-            <Button type="submit" className="w-full" disabled={isPending}>
-                {isPending ? "Signing in..." : "Sign In"}
-            </Button>
-        </form>
-    );
+      <Button type="submit" className="w-full" disabled={isSubmitting}>
+        {isSubmitting ? "Signing in..." : "Sign In"}
+      </Button>
+    </form>
+  );
 }

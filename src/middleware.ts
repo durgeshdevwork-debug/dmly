@@ -20,13 +20,15 @@ export async function middleware(request: NextRequest) {
             request.nextUrl.pathname.startsWith(route)
         );
 
-        // If user is logged in and trying to visit auth route — redirect to dashboard
+
+        // If user is logged in and trying to visit auth route — redirect to organization
         if (session && isAuthRoute) {
-            return NextResponse.redirect(new URL("/dashboard", request.url));
+            console.log("Redirecting logged-in user away from auth route");
+            return NextResponse.redirect(new URL("/organization", request.url));
         }
 
         // If user is not logged in and trying to visit protected routes
-        if (!session && request.nextUrl.pathname.startsWith("/dashboard")) {
+        if (!session && request.nextUrl.pathname.startsWith("/organization")) {
             return NextResponse.redirect(new URL("/sign-in", request.url));
         }
 
@@ -34,12 +36,12 @@ export async function middleware(request: NextRequest) {
         return NextResponse.next();
     } catch (error) {
         console.error("Middleware error:", error);
-        
+
         // On error, redirect to sign-in for protected routes
-        if (request.nextUrl.pathname.startsWith("/dashboard")) {
+        if (request.nextUrl.pathname.startsWith("/organization")) {
             return NextResponse.redirect(new URL("/sign-in", request.url));
         }
-        
+
         return NextResponse.next();
     }
 }
@@ -48,9 +50,10 @@ export async function middleware(request: NextRequest) {
 export const config = {
     runtime: "nodejs",
     matcher: [
-        "/dashboard/:path*",      // Protect dashboard routes
+        "/organization/:path*",     
         "/sign-in",
         "/sign-up",
+        "/verification",
         "/forget-password",
         "/onboarding"
     ],

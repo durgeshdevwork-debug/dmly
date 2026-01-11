@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-const MONGO_URI = process.env.MONGODB_URI ?? "mongodb://localhost:27017/dmly";
+const MONGO_URI = process.env.MONGODB_URI ?? "mongodb+srv://durgesh:aCNCsMlNZKJTY60w@cluster0.omlks.mongodb.net/dmly_dev";
 
 // Connection options
 const options = {
@@ -21,7 +21,7 @@ export async function ConnectDatabase() {
     }
 
     try {
-        await mongoose.connect(MONGO_URI, options);
+      const res =   await mongoose.connect(MONGO_URI, options);
         isConnected = true;
         console.log(`✅ Mongoose connected to ${MONGO_URI}`);
         return mongoose.connection;

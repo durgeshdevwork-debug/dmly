@@ -10,6 +10,9 @@ export interface ISubscription extends Document {
     periodStart?: Date;
     periodEnd?: Date;
     cancelAtPeriodEnd?: boolean;
+    cancelAt?: Date;
+    canceledAt?: Date;
+    endedAt?: Date;
     seats?: number;
     trialStart?: Date;
     trialEnd?: Date;
@@ -24,6 +27,9 @@ const SubscriptionSchema = new Schema<ISubscription>({
     periodStart: { type: Date },
     periodEnd: { type: Date },
     cancelAtPeriodEnd: { type: Boolean, default: false },
+    cancelAt: { type: Date },
+    canceledAt: { type: Date },
+    endedAt: { type: Date },
     seats: { type: Number, default: 1 },
     trialStart: { type: Date },
     trialEnd: { type: Date },

@@ -8,8 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { redirect } from "next/navigation";
 
-const CreateOrganization = ({ user, stepId = null }) => {
+const CreateOrganization = ({ user }) => {
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [state, formAction, pending] = useActionState(createOrganization, null);
 
@@ -21,11 +22,6 @@ const CreateOrganization = ({ user, stepId = null }) => {
     // Ensure userId is always included
     formData.set("userId", user.id);
 
-    // Include stepId if this is part of onboarding
-    if (stepId) {
-      formData.set("stepId", stepId);
-    }
-
     // Attach the logo file if selected
     if (logoFile) {
       formData.set("logo", logoFile);
@@ -33,6 +29,10 @@ const CreateOrganization = ({ user, stepId = null }) => {
 
     await formAction(formData);
   };
+  if(state?.success){
+    // Redirect after successful creation
+    redirect("/orga");
+  }
 
   return (
     <div className="w-full max-w-2xl mx-auto space-y-6">

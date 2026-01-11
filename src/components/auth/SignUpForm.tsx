@@ -1,76 +1,103 @@
-// components/auth/SignUpForm.tsx
 "use client";
 
-import React, { useActionState } from "react";
+import React, { useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+
+import { signUpSchema, SignUpInput } from "@/validations/auth";
 import { handleSignUp } from "@/actions/auth";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { AlertCircle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { useRouter } from "next/navigation";
+import { AlertCircle } from "lucide-react";
 import { PasswordInput } from "../ui/password-input";
 
 export default function SignUpForm() {
-    const router = useRouter();
-    const [state, formAction, isPending] = useActionState(handleSignUp, null);
+  const router = useRouter();
 
-    React.useEffect(() => {
-        if (state?.success) {
-            router.push("/dashboard");
-        }
-    }, [state?.success, router]);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<SignUpInput>({
+    resolver: zodResolver(signUpSchema),
+  });
 
+  const [serverError, setServerError] = React.useState<string | null>(null);
 
-    return (
-        <form action={formAction} className="space-y-4">
-            {state?.error && (
-                <Alert variant="destructive">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>{state.error}</AlertDescription>
-                </Alert>
-            )}
+  const onSubmit = async (data: SignUpInput) => {
+    setServerError(null);
 
-            <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
-                <Input
-                    id="name"
-                    type="text"
-                    name="name"
-                    placeholder="John Doe"
-                    required
-                    disabled={isPending}
-                />
-            </div>
+    const formData = new FormData();
+    formData.append("name", data.name);
+    formData.append("email", data.email);
+    formData.append("password", data.password);
 
-            <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    placeholder="name@example.com"
-                    required
-                    disabled={isPending}
-                />
-            </div>
+    const result = await handleSignUp(null, formData);
+    console.log("Sign-up result:", result);
+    if (result?.success) {
+      toast.success(result.success.reason);
+    }
 
-            <div className="space-y-2">
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    label="Password"
-                    placeholder="Enter your password"
-                    required
-                    showForgotLink
-                />
+    if (result?.error) {
+      setServerError(result.error);
+    }
+  };
 
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      {serverError && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{serverError}</AlertDescription>
+        </Alert>
+      )}
 
-            </div>
+      <div className="space-y-2">
+        <Label htmlFor="name">Full Name</Label>
+        <Input
+          id="name"
+          placeholder="John Doe"
+          {...register("name")}
+          disabled={isSubmitting}
+        />
+        {errors.name && (
+          <p className="text-xs text-red-500">{errors.name.message}</p>
+        )}
+      </div>
 
-            <Button type="submit" className="w-full" disabled={isPending}>
-                {isPending ? "Creating account..." : "Create Account"}
-            </Button>
-        </form>
-    );
+      <div className="space-y-2">
+        <Label htmlFor="email">Email</Label>
+        <Input
+          id="email"
+          type="email"
+          placeholder="name@example.com"
+          {...register("email")}
+          disabled={isSubmitting}
+        />
+        {errors.email && (
+          <p className="text-xs text-red-500">{errors.email.message}</p>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <PasswordInput
+          label="Password"
+          placeholder="Create a strong password"
+          {...register("password")}
+        />
+        {errors.password && (
+          <p className="text-xs text-red-500">{errors.password.message}</p>
+        )}
+      </div>
+
+      <Button type="submit" className="w-full" disabled={isSubmitting}>
+        {isSubmitting ? "Creating account..." : "Create Account"}
+      </Button>
+    </form>
+  );
 }

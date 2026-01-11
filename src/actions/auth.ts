@@ -5,6 +5,7 @@
 import { auth } from "@/lib/auth";
 import { ConnectDatabase } from "@/lib/db";
 import { getS3FileUrl, uploadFileToS3 } from "@/lib/s3";
+import { signInSchema, signUpSchema } from "@/validations/auth";
 import { APIError } from "better-auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -20,58 +21,112 @@ export async function getUserSession() {
   return session;
 }
 
-export async function handleSignUp(prevState: AuthState, formData: FormData): Promise<AuthState> {
-  try {
-      await ConnectDatabase();
 
-    const name = formData.get("name") as string;
-    const email = formData.get("email") as string;
-    const password = formData.get("password") as string;
+export async function handleSignUp(
+  prevState: any,
+  formData: FormData
+) {
+  try {
+    await ConnectDatabase();
+
+    const rawData = {
+      name: formData.get("name"),
+      email: formData.get("email"),
+      password: formData.get("password"),
+    };
+
+    const parsed = signUpSchema.safeParse(rawData);
+
+    if (!parsed.success) {
+      return {
+        error: parsed.error.issues[0].message,
+        success: null,
+      };
+    }
+
+    const { name, email, password } = parsed.data;
 
     await auth.api.signUpEmail({
-      body: { name, email, password, callbackURL: "/dashboard" },
-      asResponse: true
-    },
-    );
-    return { success: true };
-  } catch (error: any) {
-    // Return the specific error message from Better Auth
-    if (error instanceof APIError) {
-      console.log(error.message, error.status)
-    }
+      body: {
+        name,
+        email,
+        password,
+        callbackURL: "/pricing",
+      },
+    });
+
     return {
-      error: error.message || "Failed to create account. Please try again."
+      success: { reason: "Your account has been created successfully. Please check your email to verify and activate it." },
+      error: null,
+    };
+  } catch (err: any) {
+    if (err instanceof APIError) {
+      return {
+        error: err.message,
+        success: null,
+      };
+    }
+
+    return {
+      error: "Something went wrong. Please try again.",
+      success: null,
     };
   }
 }
 
-export async function handleSignIn(prevState: AuthState, formData: FormData): Promise<AuthState> {
-
+export async function handleSignIn(
+  prevState: any,
+  formData: FormData
+) {
   try {
-      await ConnectDatabase();
+    await ConnectDatabase();
 
-    const email = formData.get("email") as string;
-    const password = formData.get("password") as string;
+    const rawData = {
+      email: formData.get("email"),
+      password: formData.get("password"),
+    };
+
+    const parsed = signInSchema.safeParse(rawData);
+
+    if (!parsed.success) {
+      return {
+        error: parsed.error.issues[0].message,
+        success: null,
+      };
+    }
+
+    const { email, password } = parsed.data;
 
     await auth.api.signInEmail({
-      body: { email, password, callbackURL: "/dashboard" },
-      asResponse: true
+      body: {
+        email,
+        password,
+        callbackURL: "/",
+      },
     });
-    return { success: true };
-  } catch (error: any) {
-    // Return the specific error message from Better Auth
-    if (error instanceof APIError) {
-      console.log(error.message, error.status)
-    }
+
     return {
-      error: error.message || "Invalid email or password. Please try again."
+      success: true,
+      error: null,
+    };
+  } catch (err: any) {
+    if (err instanceof APIError) {
+      return {
+        error: err.message,
+        success: null,
+      };
+    }
+
+    return {
+      error: "Invalid email or password. Please try again.",
+      success: null,
     };
   }
 }
 
 export async function handleSignOut(prevState: any, formData: FormData) {
   try {
-      await ConnectDatabase();
+    await ConnectDatabase();
 
     await auth.api.signOut({ headers: await headers() });
   } catch (error) {
@@ -190,6 +245,38 @@ export async function handleChangeEmail(prevState: AuthState, formData: FormData
     }
     return {
       error: error.message || "Failed to change email. Please try again."
+    };
+  }
+}
+
+export async function handleResendVerificationEmail(prevState: AuthState, formData: FormData): Promise<AuthState> {
+  try {
+    await ConnectDatabase();
+
+    const email = (formData.get("email") as string) || undefined;
+    const callbackURL = (formData.get("callbackURL") as string) || "/";
+
+    if (!email) {
+      return { error: "Email is required to resend verification." };
+    }
+
+    // Call Better Auth API to send verification email
+    await auth.api.sendVerificationEmail?.({
+      body: {
+        email,
+        callbackURL,
+      },
+      asResponse: true,
+    });
+
+    return { success: true };
+  } catch (error: any) {
+    if (error?.name === "APIError" || error?.status) {
+      console.error("Resend verification error:", error?.message || error);
+    }
+
+    return {
+      error: error?.message || "Failed to resend verification email. Please try again.",
     };
   }
 }

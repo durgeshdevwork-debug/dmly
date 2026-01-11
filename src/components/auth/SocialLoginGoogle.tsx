@@ -15,9 +15,12 @@ export default function SocialLoginGoogle() {
     const handleGoogleSignIn = async () => {
         setLoading(true);
         try {
+            // TODO : IF ONBOARIND IS NOT DONE THEN SEND TO ONBOARDING AND IF NOT THEN MOVE TO DEFAULT ORGANIZATION
             await authClient.signIn.social({
                 provider: "google",
-                callbackURL: "/dashboard",
+                callbackURL: "/",
+                newUserCallbackURL: "/onboarding",
+                errorCallbackURL: "/error",
             });
         } catch (error) {
             console.error("Google sign in failed:", error);

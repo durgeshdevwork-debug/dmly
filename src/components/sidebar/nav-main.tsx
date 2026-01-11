@@ -41,7 +41,7 @@ export function NavMain({
           <Collapsible key={item.title} asChild defaultOpen={item.isActive}>
             <SidebarMenuItem>
               <SidebarMenuButton asChild tooltip={item.title}>
-                <a href={item.url}>
+                <a href={`/organization/${item.url}`}>
                   <item.icon />
                   <span>{item.title}</span>
                 </a>

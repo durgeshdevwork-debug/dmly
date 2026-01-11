@@ -8,14 +8,7 @@ type Props = {}
 const AccountPage = (props: Props) => {
     return (
         <>
-            <BreadcrumbHeader />
-            <PageContent>
-                <div className='mb-6'>
-                      <h2>Settings</h2>
-                <p>Manage your account settings and set e-mail preferences.</p>
-                </div>
-               <AccountManager />
-            </PageContent>
+            <AccountManager />
         </>
     )
 }

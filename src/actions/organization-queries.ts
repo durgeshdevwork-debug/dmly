@@ -1,15 +1,15 @@
 "use server";
 
 import { auth } from "@/lib/auth";
+import { authClient } from "@/lib/auth-client";
 import { ConnectDatabase } from "@/lib/db";
 import { getS3FileUrl, uploadFileToS3 } from "@/lib/s3";
 import { Member } from "@/models/Member";
 import { Organization } from "@/models/Organization";
+import { APIError } from "better-auth";
 import { customAlphabet } from "nanoid";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-const generateCode = customAlphabet("abcdefghijklmnopqrstuvwxyz0123456789", 6);
 
 export async function getOrganizationWithMembers(orgId: string) {
     try {
@@ -24,9 +24,18 @@ export async function getOrganizationWithMembers(orgId: string) {
             ...org,
             members,
         };
-    } catch (error) {
-        console.error("Error fetching organization with members:", error);
-        throw new Error("Failed to fetch organization with members");
+    } catch (err: any) {
+       if (err instanceof APIError) {
+          return {
+            error: err.message,
+            success: null,
+          };
+        }
+    
+        return {
+          error: "Something went wrong. Please try again.",
+          success: null,
+        };
     }
 }
 
@@ -37,9 +46,18 @@ export async function getUserOrganizations(userId: string) {
             .lean();
 
         return memberships.map((m: any) => m.organizationId);
-    } catch (error) {
-        console.error("Error fetching user organizations:", error);
-        throw new Error("Failed to fetch user organizations");
+    } catch (err:any) {
+        if (err instanceof APIError) {
+          return {
+            error: err.message,
+            success: null,
+          };
+        }
+    
+        return {
+          error: "Something went wrong. Please try again.",
+          success: null,
+        };
     }
 }
 
@@ -65,12 +83,20 @@ export async function setActiveOrganization(organizationId: string, organization
         console.log("Set active organization response:", res);
 
         return res;
-    } catch (error) {
-        console.error("Error setting active organization:", error);
-        throw new Error("Failed to set active organization");
+    } catch (err: any) {
+         if (err instanceof APIError) {
+          return {
+            error: err.message,
+            success: null,
+          };
+        }
+    
+        return {
+          error: "Something went wrong. Please try again.",
+          success: null,
+        };
     }
 }
-
 
 export async function createOrganization(prevState: any, formData: FormData) {
     try {
@@ -81,8 +107,6 @@ export async function createOrganization(prevState: any, formData: FormData) {
         const name = formData.get("name") as string;
         const logoFile = formData.get("logo") as File | null;
         const metadata = formData.get("metadata") as string;
-
-
         // Check if organization name already exists
         const existingOrg = await Organization.findOne({
             name: { $regex: new RegExp(`^${name.trim()}$`, 'i') }
@@ -94,14 +118,6 @@ export async function createOrganization(prevState: any, formData: FormData) {
                 error: "An organization with this name already exists"
             };
         }
-
-        // Generate unique slug
-        const baseSlug = name
-            .toLowerCase()
-            .trim()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/(^-|-$)+/g, "");
-        const slug = `${baseSlug}-${generateCode()}`;
 
         // Handle logo upload
         let logoUrl: string | null = null;
@@ -140,7 +156,7 @@ export async function createOrganization(prevState: any, formData: FormData) {
         const result = await auth.api.createOrganization({
             body: {
                 name: name.trim(),
-                slug,
+                slug: `${userId}-workspace`,
                 userId,
                 logo: logoUrl || undefined,
                 metadata: {
@@ -158,29 +174,7 @@ export async function createOrganization(prevState: any, formData: FormData) {
                 error: "Failed to create organization. Please try again."
             };
         }
-        // Save onboarding response for this action step
-        const OnboardingResponse = (await import("@/models/OnboardingResponse")).OnboardingResponse;
-        const stepId = formData.get("stepId") as string;
-
-        if (stepId) {
-            await OnboardingResponse.findOneAndUpdate(
-                { userId, stepId },
-                {
-                    userId,
-                    stepId,
-                    type: "action",
-                    action: "create_organization",
-                    metadata: {
-                        organizationId: result.id,
-                        organizationName: result.name,
-                        organizationSlug: result.slug
-                    },
-                    timestamp: new Date(),
-                },
-                { upsert: true, new: true }
-            );
-        }
-
+    
         console.log("Organization created successfully:", {
             organizationId: result.id,
             organizationName: result.name,
@@ -188,9 +182,7 @@ export async function createOrganization(prevState: any, formData: FormData) {
         });
 
         // Revalidate relevant paths
-        revalidatePath('/dashboard');
-        revalidatePath('/organizations');
-        revalidatePath('/onboarding');
+        revalidatePath('/organization');
 
         return {
             success: true,
@@ -203,11 +195,188 @@ export async function createOrganization(prevState: any, formData: FormData) {
             }
         };
 
-    } catch (error) {
-        console.error("Error creating organization:", error);
+    } catch (err: any) {
+        if (err instanceof APIError) {
+          return {
+            error: err.message,
+            success: null,
+          };
+        }
+    
         return {
-            success: false,
-            error: "Failed to create organization. Please try again."
+          error: "Something went wrong. Please try again.",
+          success: null,
         };
+      }
+}
+
+export async function getOrganizationList() {
+    try {
+        const data = await auth.api.listOrganizations({
+            // This endpoint requires session cookies.
+            headers: await headers(),
+        });
+        return data;
+    } catch (err: any) {
+        if (err instanceof APIError) {
+          return {
+            error: err.message,
+            success: null,
+          };
+        }
+    
+        return {
+          error: "Something went wrong. Please try again.",
+          success: null,
+        };
+      }
+}
+
+export async function getOrganizationById(organizationId: string, organizationSlug?: string, membersLimit: number = 100) {
+    try {
+        const organization = await auth.api.getFullOrganization({
+            query: {
+                organizationId: organizationId,
+                organizationSlug: organizationSlug,
+                membersLimit: membersLimit,
+            },
+            headers: await headers(),
+        });
+        return organization;
+    } catch (error) {
+        console.error("Error fetching organization by ID:", error);
+        throw new Error("Failed to fetch organization by ID");
     }
+}
+
+export async function getOrganizationBySlug(
+  organizationSlug: string,
+  membersLimit: number = 100
+) {
+  try {
+    return await auth.api.getFullOrganization({
+      query: {
+        organizationSlug,
+        membersLimit,
+      },
+      headers: await headers(),
+    });
+  } catch (err: any) {
+    if (err instanceof APIError) {
+      return {
+        error: err.message,
+        success: null,
+      };
+    }
+
+    return {
+      error: "Something went wrong. Please try again.",
+      success: null,
+    };
+  }
+}
+
+
+
+export async function updateOrganization(
+  prevState: any,
+  formData: FormData
+) {
+  try {
+    await ConnectDatabase();
+
+    const organizationId = formData.get("organizationId") as string;
+    const name = formData.get("name") as string;
+    const logoFile = formData.get("logo") as File | null;
+    const metadata = formData.get("metadata") as string;
+    const slug = formData.get("slug") as string;
+
+    // Check name uniqueness (excluding current org)
+    const existingOrg = await Organization.findOne({
+      name: { $regex: new RegExp(`^${name.trim()}$`, 'i') },
+      _id: { $ne: organizationId }
+    });
+    if (existingOrg) {
+      return {
+        success: false,
+        error: "An organization with this name already exists"
+      };
+    }
+
+    // Handle logo upload
+    let logoUrl: string | null = org.logo;
+    if (logoFile && logoFile.size > 0) {
+      if (!logoFile.type.startsWith('image/')) {
+        return {
+          success: false,
+          error: "Logo must be an image file"
+        };
+      }
+      if (logoFile.size > 5 * 1024 * 1024) {
+        return {
+          success: false,
+          error: "Logo file size must be less than 5MB"
+        };
+      }
+
+      try {
+        const fileBuffer = Buffer.from(await logoFile.arrayBuffer());
+        const key = `organization_logos/${Date.now()}-${logoFile.name}`;
+        await uploadFileToS3(fileBuffer, key, logoFile.type);
+        logoUrl = getS3FileUrl(key);
+      } catch (error) {
+        console.error("Logo upload error:", error);
+        return {
+          success: false,
+          error: "Failed to upload logo"
+        };
+      }
+    }
+
+    // Update via auth API
+    const headersList = await headers();
+    const result = await auth.api.updateOrganization({
+      body: {
+        data: {
+          name: name.trim(),
+          slug: org.slug, // or generate new if needed
+          logo: logoUrl || undefined,
+          metadata: {
+            description: metadata.trim()
+          }
+        },
+        organizationId
+      },
+      headers: headersList
+    });
+
+    if (!result) {
+      return {
+        success: false,
+        error: "Failed to update organization"
+      };
+    }
+
+    revalidatePath('/organization');
+    revalidatePath('/organization/[slug]');
+
+    return {
+      success: true,
+      message: "Organization updated successfully!",
+      organization: result
+    };
+
+  } catch (err: any) {
+    if (err instanceof APIError) {
+      return {
+        error: err.message,
+        success: null,
+      };
+    }
+
+    return {
+      error: "Something went wrong. Please try again.",
+      success: null,
+    };
+  }
 }

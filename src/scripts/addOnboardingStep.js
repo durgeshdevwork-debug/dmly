@@ -44,7 +44,7 @@ function main() {
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
-                    mongoURI = process.env.MONGODB_URI || "mongodb://localhost:27017/dmly";
+                    mongoURI = process.env.MONGODB_URI || "mongodb+srv://durgesh:aCNCsMlNZKJTY60w@cluster0.omlks.mongodb.net/dmly_dev";
                     return [4 /*yield*/, mongoose_1.default.connect(mongoURI)];
                 case 1:
                     _a.sent();
